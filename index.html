@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zone Topology & Firewall Rule Builder</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#111722; --panel-2:#0e141d;
+    --line:#1e2a3a; --line-soft:#172230;
+    --ink:#e6edf5; --ink-dim:#8a9bb0; --ink-faint:#5b6b80;
+    --accent:#36d399; --fw:#9aa7b8;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+    --z-untrust:#ff5c6c;  --z-untrust-bg:rgba(255,92,108,.13);
+    --z-dmz:#f5a524;      --z-dmz-bg:rgba(245,165,36,.13);
+    --z-app:#22d3ee;      --z-app-bg:rgba(34,211,238,.13);
+    --z-data:#5b8def;     --z-data-bg:rgba(91,141,239,.13);
+    --z-trust:#36d399;    --z-trust-bg:rgba(54,211,153,.13);
+    --z-services:#a78bfa; --z-services-bg:rgba(167,139,250,.13);
+    --z-mgmt:#e879c9;     --z-mgmt-bg:rgba(232,121,201,.13);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1100px 600px at 85% -5%, rgba(34,211,238,.06), transparent 60%),
+      radial-gradient(900px 500px at -5% 110%, rgba(54,211,153,.05), transparent 55%),
+      var(--bg);
+    color:var(--ink); font-family:var(--font-sans); font-size:14px; line-height:1.5; min-height:100vh;
+  }
+  .mono{font-family:var(--font-mono);}
+
+  header{border-bottom:1px solid var(--line);padding:18px 26px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:linear-gradient(180deg, rgba(255,255,255,.015), transparent);}
+  .logo{width:38px;height:38px;border-radius:9px;flex:0 0 auto;background:linear-gradient(135deg,var(--z-app),var(--z-trust));display:grid;place-items:center;color:#04110c;font-weight:700;font-family:var(--font-mono);font-size:18px;box-shadow:0 0 0 1px rgba(255,255,255,.06), 0 8px 24px rgba(34,211,238,.18);}
+  header h1{font-size:17px;margin:0;letter-spacing:.3px;font-weight:600;}
+  header .sub{color:var(--ink-faint);font-size:11.5px;letter-spacing:1.5px;text-transform:uppercase;font-family:var(--font-mono);margin-top:2px;}
+  .header-meta{margin-left:auto;color:var(--ink-faint);font-size:11px;text-align:right;font-family:var(--font-mono);}
+
+  .wrap{display:grid;grid-template-columns:300px 1fr;gap:0;align-items:start;}
+  @media (max-width:980px){.wrap{grid-template-columns:1fr;}}
+  .sidebar{border-right:1px solid var(--line);padding:18px;min-height:calc(100vh - 76px);background:var(--panel-2);position:sticky;top:0;align-self:start;}
+  @media (max-width:980px){.sidebar{position:static;min-height:0;border-right:none;border-bottom:1px solid var(--line);}}
+  .main{padding:22px 26px 80px;min-width:0;}
+
+  .label{font-family:var(--font-mono);font-size:10.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--ink-faint);margin:0 0 10px;}
+  .label.mt{margin-top:24px;}
+
+  .palette{display:flex;flex-direction:column;gap:7px;}
+  .pal-btn{text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:9px 11px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:.14s;font-size:13px;}
+  .pal-btn:hover{border-color:var(--z-app);background:#13202c;transform:translateX(2px);}
+  .ic{width:15px;height:15px;flex:0 0 auto;display:inline-block;vertical-align:-3px;}
+  .pal-btn .ic{width:18px;height:18px;}
+  .pal-lbl{flex:1;}
+  .chip .ic{width:14px;height:14px;margin-right:1px;}
+  .node-name .zic{width:18px;height:18px;margin-right:8px;}
+  .vpn-title .ic{width:16px;height:16px;margin-right:7px;}
+  .pal-btn small{margin-left:auto;color:var(--ink-faint);font-family:var(--font-mono);font-size:10px;letter-spacing:.5px;}
+
+  .btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;font-size:12.5px;white-space:nowrap;transition:.14s;}
+  .btn:hover{border-color:var(--z-app);background:#13202c;}
+  .applink{display:block;margin-top:2px;color:var(--z-dmz);text-decoration:none;font-size:12.5px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--panel);transition:.14s;line-height:1.4;}
+  .applink:hover{border-color:var(--z-dmz);background:#1a1408;}
+  .applink .ext{float:right;}
+  .applink small{display:block;color:var(--ink-faint);font-size:10.5px;margin-top:3px;}
+
+  select.chip-sel{background:transparent;border:none;color:var(--zc);font-family:var(--font-mono);font-size:11px;padding:1px 2px;}
+  select.chip-sel:focus{outline:none;}
+
+  .section-title{display:flex;align-items:baseline;gap:10px;margin:0 0 6px;}
+  .section-title h2{font-size:15px;margin:0;font-weight:600;}
+  .section-title span{color:var(--ink-faint);font-size:11.5px;font-family:var(--font-mono);}
+  .caption{color:var(--ink-faint);font-size:11.5px;margin:0 0 14px;}
+  .advisory{border:1px solid var(--z-dmz);background:rgba(245,165,36,.08);color:var(--ink-dim);border-radius:10px;padding:11px 14px;font-size:12px;margin:0 0 16px;line-height:1.55;}
+  .advisory b{color:var(--ink);}
+
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0 16px;font-size:11px;font-family:var(--font-mono);color:var(--ink-dim);}
+  .legend i{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:5px;vertical-align:middle;}
+
+  /* ---- chain ---- */
+  .chain{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:18px 18px 22px;}
+  .chain-inner{max-width:620px;margin:0 auto;}
+  .node{border:1px solid var(--zc);border-left-width:5px;border-radius:12px;background:var(--zc-bg);padding:12px 14px;}
+  .node-top{display:flex;align-items:center;gap:9px;margin-bottom:9px;}
+  .node-dot{width:9px;height:9px;border-radius:50%;background:var(--zc);box-shadow:0 0 9px var(--zc);}
+  .node-name{font-family:var(--font-mono);color:var(--zc);font-weight:700;font-size:13px;letter-spacing:.5px;}
+  .node-trust{margin-left:auto;font-size:10px;color:var(--ink-faint);font-family:var(--font-mono);}
+  .node-ew{font-size:10px;color:var(--ink-faint);font-family:var(--font-mono);margin-top:7px;border-top:1px dashed var(--line);padding-top:6px;}
+  .node-ew b{color:var(--ink-dim);}
+  .node-vpn{font-size:10px;color:var(--z-untrust);font-family:var(--font-mono);margin-top:7px;border-top:1px dashed var(--line);padding-top:6px;}
+  .vpn-card{border:1px solid var(--line);border-left:4px solid var(--z-untrust);border-radius:11px;background:var(--panel);padding:13px 15px;margin-bottom:12px;}
+  .vpn-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:9px;}
+  .vpn-title{font-family:var(--font-mono);font-weight:700;font-size:13px;color:var(--ink);}
+  .vpn-appid{font-family:var(--font-mono);font-size:11px;color:var(--z-app);}
+  .vpn-tbl{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px;}
+  .vpn-tbl th{background:var(--panel-2);font-family:var(--font-mono);font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint);font-weight:600;text-align:left;padding:6px 10px;}
+  .vpn-tbl td{padding:7px 10px;border-bottom:1px solid var(--line-soft);vertical-align:top;}
+  .vpn-tbl tr:last-child td{border-bottom:none;}
+  .vpn-tbl .vp{font-family:var(--font-mono);color:var(--ink);font-weight:600;white-space:nowrap;}
+  .vpn-tbl .vport{font-family:var(--font-mono);color:var(--z-dmz);white-space:nowrap;}
+  .vpn-tbl .vwhen{color:var(--ink-dim);font-size:11.5px;}
+  .vpn-note{font-size:11.5px;color:var(--ink-faint);line-height:1.55;border-top:1px dashed var(--line);padding-top:8px;}
+  .vpn-note b{color:var(--ink-dim);}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;}
+  .chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--zc);background:var(--panel);color:var(--ink);border-radius:18px;padding:4px 8px 4px 11px;font-size:12px;}
+  .chip .x{cursor:pointer;color:var(--ink-faint);font-weight:700;line-height:1;padding:0 2px;border-radius:4px;}
+  .chip .x:hover{color:var(--z-untrust);background:rgba(255,92,108,.12);}
+  .node-empty{color:var(--ink-faint);font-size:12px;font-style:italic;}
+
+  .connector{display:flex;flex-direction:column;align-items:center;}
+  .conn-stub{width:2px;height:11px;background:var(--line);}
+  .conn-card{border:1px solid var(--line);border-radius:10px;background:var(--panel-2);padding:8px 12px;width:78%;}
+  .conn-fw{display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:9.5px;letter-spacing:1px;color:var(--fw);text-transform:uppercase;margin-bottom:6px;opacity:.8;}
+  .conn-fw .bar{flex:1;height:1px;background:var(--line);}
+  .cflow{display:flex;align-items:center;gap:9px;font-family:var(--font-mono);font-size:11.5px;color:var(--ink-dim);padding:2px 0;}
+  .cflow .arr{font-size:14px;width:18px;text-align:center;flex:0 0 auto;}
+  .cflow.allow .arr{color:var(--z-trust);}
+  .cflow.deny{color:var(--z-untrust);}
+  .cflow.deny .arr{color:var(--z-untrust);}
+  .cflow .ap{flex:1;}
+  .cflow .ap b{color:var(--ink);}
+  .cflow .caution{color:var(--z-dmz);font-size:10px;}
+  .conn-none{font-family:var(--font-mono);font-size:11px;color:var(--ink-faint);font-style:italic;text-align:center;}
+
+  .topo-placeholder{padding:54px 20px;text-align:center;color:var(--ink-faint);}
+  .topo-placeholder .ph-ic{width:46px;height:46px;opacity:.35;margin:0 auto 12px;color:var(--fw);}
+
+  .tbl-wrap{border:1px solid var(--line);border-radius:12px;overflow:auto;margin-top:8px;}
+  table{width:100%;border-collapse:collapse;font-size:12px;}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line-soft);}
+  th{background:var(--panel-2);font-family:var(--font-mono);font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint);font-weight:600;}
+  td{font-family:var(--font-mono);font-size:11.5px;color:var(--ink-dim);}
+  tr:last-child td{border-bottom:none;}
+  tr.deny td{background:rgba(255,92,108,.05);}
+  td .zc{font-weight:600;}
+  .act{font-weight:700;}
+  .act.allow{color:var(--z-trust);}
+  .act.deny{color:var(--z-untrust);}
+  .dir{font-size:13px;}
+  td.app b{color:var(--ink);}
+
+  .toolbar{display:flex;gap:8px;margin:18px 0 4px;flex-wrap:wrap;}
+  .note{font-size:11.5px;color:var(--ink-faint);margin-top:14px;line-height:1.6;border-left:2px solid var(--line);padding-left:12px;}
+  .note b{color:var(--ink-dim);}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Z</div>
+  <div>
+    <h1>Zone Topology &amp; Firewall Rule Builder</h1>
+    <div class="sub">Tier &middot; Segment &middot; Permit by exception</div>
+  </div>
+  <div class="header-meta">App-ID aware &middot; least-privilege<br>shows ports allowed between each segment</div>
+</header>
+
+<div class="wrap">
+  <aside class="sidebar">
+    <p class="label">Add components</p>
+    <div class="palette" id="palette"></div>
+
+    <p class="label mt">Reference</p>
+    <a class="applink" href="https://applipedia.paloaltonetworks.com/" target="_blank" rel="noopener">
+      Search Applipedia <span class="ext">&#8599;</span>
+      <small>Look up any application's App-ID, default ports &amp; dependencies on Palo Alto's database.</small>
+    </a>
+
+    <p class="label mt">Actions</p>
+    <div style="display:flex;flex-direction:column;gap:7px;">
+      <button class="btn" id="loadSample">Load 3-tier web sample</button>
+      <button class="btn" id="clearAll">Clear all</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="section-title"><h2>Segmented topology</h2><span id="compCount">0 components placed</span></div>
+    <p class="caption">Read top &rarr; bottom. Each connector shows the App-IDs / ports permitted across that firewall boundary, and in which direction.</p>
+    <div class="legend" id="legend"></div>
+    <div id="advisory"></div>
+    <div class="chain" id="chain"></div>
+
+    <div id="vpnBlock" style="display:none;">
+      <div class="section-title" style="margin-top:30px;"><h2>VPN / tunnel termination</h2><span>established directly to the firewall's Untrust interface &mdash; the firewall is the tunnel endpoint</span></div>
+      <p class="caption">These ports/protocols are permitted <b>to the firewall itself</b>, not to a host behind it. On PAN-OS this is intrazone to the Untrust interface; if you have overridden the intrazone-default, allow the App-IDs below explicitly. Once decrypted, traffic exits the tunnel interface (best practice: a dedicated VPN zone) and follows normal zone-to-zone policy.</p>
+      <div id="vpnSection"></div>
+    </div>
+
+    <div class="section-title" style="margin-top:30px;"><h2>Recommended firewall policy</h2><span>top-down, first-match; ends in implicit deny</span></div>
+    <div class="tbl-wrap">
+      <table id="ruleTable">
+        <thead><tr><th>Rule</th><th>Source zone</th><th>Dir</th><th>Dest zone</th><th>Application (App-ID)</th><th>Service / port</th><th>Action</th></tr></thead>
+        <tbody id="ruleBody"></tbody>
+      </table>
+    </div>
+    <div class="toolbar"><button class="btn" id="copyRules">Copy rules as CSV</button></div>
+    <div class="note" id="bestPractice"></div>
+  </main>
+</div>
+
+<script>
+var ZONES = {
+  untrust:{short:"UNTRUST",trust:0,color:"var(--z-untrust)",bg:"var(--z-untrust-bg)",desc:"Internet, hostile"},
+  dmz:{short:"DMZ",trust:25,color:"var(--z-dmz)",bg:"var(--z-dmz-bg)",desc:"Public-facing"},
+  app:{short:"APP TIER",trust:50,color:"var(--z-app)",bg:"var(--z-app-bg)",desc:"Application logic"},
+  data:{short:"DATA TIER",trust:75,color:"var(--z-data)",bg:"var(--z-data-bg)",desc:"Databases, caches"},
+  services:{short:"SERVICES",trust:60,color:"var(--z-services)",bg:"var(--z-services-bg)",desc:"DNS, NTP, AD"},
+  trust:{short:"TRUST / LAN",trust:80,color:"var(--z-trust)",bg:"var(--z-trust-bg)",desc:"Internal users"},
+  mgmt:{short:"MGMT",trust:100,color:"var(--z-mgmt)",bg:"var(--z-mgmt-bg)",desc:"Out-of-band admin"}
+};
+/* canonical north-south order: untrust -> dmz -> app -> data, then aux zones */
+var CHAIN_ORDER = ["untrust","dmz","app","data","services","trust","mgmt"];
+
+var CATALOG = {
+  internet:{label:"Internet access",zone:"untrust",role:"external",apps:[]},
+  s2s:{label:"Site-to-site IPsec",zone:"untrust",role:"vpn",vpn:"ipsec"},
+  gre:{label:"GRE tunnel",zone:"untrust",role:"vpn",vpn:"gre"},
+  vpn:{label:"GlobalProtect (RA-VPN)",zone:"untrust",role:"vpn",vpn:"gp"},
+  lb:{label:"Load balancer / proxy",zone:"dmz",role:"provider",apps:[{appid:"web-browsing, ssl",svc:"tcp/80, tcp/443"}]},
+  web:{label:"Web server",zone:"dmz",role:"provider",apps:[{appid:"web-browsing, ssl",svc:"tcp/80, tcp/443"}]},
+  app:{label:"Application server",zone:"app",role:"provider",apps:[{appid:"web-browsing, ssl",svc:"tcp/8080, tcp/8443"}]},
+  rabbitmq:{label:"Broker - RabbitMQ",zone:"app",role:"provider",apps:[{appid:"rabbitmq (dep: amqp, ssl)",svc:"tcp/5671, tcp/5672"}]},
+  kafka:{label:"Broker - Kafka",zone:"app",role:"provider",apps:[{appid:"kafka",svc:"tcp/9092, tcp/9093"}]},
+  redis:{label:"Cache - Redis",zone:"data",role:"provider",apps:[{appid:"redis",svc:"tcp/6379"}]},
+  db:{label:"Database",zone:"data",role:"provider",apps:[{appid:"mysql",svc:"tcp/3306"}],subtype:"mysql"},
+  lan:{label:"LAN users / endpoints",zone:"trust",role:"source",apps:[]},
+  ad:{label:"Active Directory / LDAP",zone:"services",role:"provider",apps:[{appid:"ldap, kerberos, dns",svc:"tcp/389, tcp/636, tcp+udp/88, tcp+udp/53"}]},
+  dns:{label:"DNS / NTP",zone:"services",role:"provider",apps:[{appid:"dns, ntp",svc:"udp/53, udp/123"}]},
+  mgmt:{label:"Management station",zone:"mgmt",role:"source",apps:[]},
+  custom:{label:"Custom service",zone:"app",role:"provider",apps:[{appid:"unknown",svc:"tcp/--"}]}
+};
+var DB_SUBTYPES = {
+  mysql:{label:"MySQL / MariaDB",appid:"mysql",svc:"tcp/3306"},
+  postgresql:{label:"PostgreSQL",appid:"postgres",svc:"tcp/5432"},
+  mssql:{label:"MS SQL Server",appid:"mssql-db",svc:"tcp/1433"},
+  oracle:{label:"Oracle DB",appid:"oracle",svc:"tcp/1521"},
+  mongodb:{label:"MongoDB",appid:"mongodb",svc:"tcp/27017"}
+};
+
+var state = [];
+var nextId = 1;
+function $(id){ return document.getElementById(id); }
+
+var ICONS = {
+  internet:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.7 2.6 2.7 15.4 0 18"/><path d="M12 3c-2.7 2.6-2.7 15.4 0 18"/>',
+  s2s:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  gre:'<path d="M3 20v-7a9 9 0 0 1 18 0v7"/><path d="M9 20v-7a3 3 0 0 1 6 0v7"/>',
+  vpn:'<path d="M12 3l7 3v5c0 4.4-3 7.6-7 8.7-4-1.1-7-4.3-7-8.7V6z"/>',
+  lb:'<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v3M5 16v-3h14v3"/>',
+  web:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M6.5 6.5h.01M9 6.5h.01"/>',
+  app:'<rect x="4" y="3" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="7" rx="1.5"/><path d="M8 6.5h.01M8 17.5h.01"/>',
+  rabbitmq:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  kafka:'<circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="12" r="2.2"/><path d="M8 7l8 4M8 17l8-4"/>',
+  redis:'<path d="M13 2 5 13h6l-1 9 9-12h-6z"/>',
+  db:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  lan:'<circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 6a3 3 0 0 1 0 6"/><path d="M17 15.5a5.5 5.5 0 0 1 3.5 4.5"/>',
+  ad:'<rect x="9" y="3" width="6" height="4" rx="1"/><rect x="2" y="17" width="6" height="4" rx="1"/><rect x="16" y="17" width="6" height="4" rx="1"/><path d="M12 7v4M5 17v-2h14v2M12 13v-2"/>',
+  dns:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  mgmt:'<path d="M15 5.5a3.8 3.8 0 0 0-5 5L4 16.5V20h3.5l6-6a3.8 3.8 0 0 0 5-5l-2.4 2.4-2-2z"/>',
+  custom:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 8v8M8 12h8"/>'
+};
+var ZONE_ICONS = {
+  untrust:'<path d="M7 18a4 4 0 0 1-.5-7.97 5.5 5.5 0 0 1 10.6-1.5A3.75 3.75 0 0 1 17.5 18z"/>',
+  dmz:'<path d="M12 3l7 3v5c0 4.4-3 7.6-7 8.7-4-1.1-7-4.3-7-8.7V6z"/>',
+  app:'<rect x="4" y="3" width="16" height="6" rx="1.5"/><rect x="4" y="15" width="16" height="6" rx="1.5"/>',
+  data:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  services:'<circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+  trust:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><rect x="10" y="14" width="4" height="6"/>',
+  mgmt:'<path d="M15 5.5a3.8 3.8 0 0 0-5 5L4 16.5V20h3.5l6-6a3.8 3.8 0 0 0 5-5l-2.4 2.4-2-2z"/>'
+};
+var VPN_ICON = {ipsec:"s2s", gre:"gre", gp:"vpn"};
+function icon(key, color){ return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="'+(color||"currentColor")+'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+(ICONS[key]||ICONS.custom)+'</svg>'; }
+function zicon(z, color){ return '<svg class="ic zic" viewBox="0 0 24 24" fill="none" stroke="'+(color||"currentColor")+'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+(ZONE_ICONS[z]||"")+'</svg>'; }
+
+function buildPalette(){
+  var order=["internet","s2s","gre","vpn","lb","web","app","rabbitmq","kafka","redis","db","lan","ad","dns","mgmt","custom"];
+  $("palette").innerHTML = order.map(function(key){
+    var c=CATALOG[key], z=ZONES[c.zone];
+    return '<button class="pal-btn" data-key="'+key+'">'+icon(key,z.color)+'<span class="pal-lbl">'+c.label+'</span><small>'+z.short.split(" ")[0]+'</small></button>';
+  }).join("");
+  var btns=document.querySelectorAll(".pal-btn");
+  for(var i=0;i<btns.length;i++){ btns[i].onclick=(function(k){return function(){addComponent(k);};})(btns[i].getAttribute("data-key")); }
+}
+function addComponent(key){ var c=CATALOG[key]; state.push({uid:nextId++,key:key,zone:c.zone,subtype:c.subtype||null}); render(); }
+function removeComponent(uid){ state=state.filter(function(s){return s.uid!==uid;}); render(); }
+
+function buildLegend(){
+  $("legend").innerHTML = CHAIN_ORDER.map(function(z){ var Z=ZONES[z]; return '<span><i style="background:'+Z.color+'"></i>'+Z.short+'</span>'; }).join("");
+}
+
+/* ---------- flow engine ---------- */
+function dbAppService(item){ if(item.key==="db"){var d=DB_SUBTYPES[item.subtype]||DB_SUBTYPES.mysql; return {appid:d.appid,svc:d.svc};} return CATALOG[item.key].apps[0]||{appid:"unknown",svc:"--"}; }
+function providersIn(used,zone){ var list=[]; (used[zone]||[]).forEach(function(s){ var c=CATALOG[s.key]; if(c.role==="provider"){ if(s.key==="db") list.push(dbAppService(s)); else c.apps.forEach(function(a){list.push(a);}); } }); return list; }
+function uniq(a){ var o={},r=[]; a.forEach(function(x){if(!o[x]){o[x]=1;r.push(x);}}); return r; }
+function mergeApps(list){ if(!list.length) return {appid:"any",svc:"any"}; return {appid:uniq(list.map(function(a){return a.appid;})).join(", "), svc:uniq(list.map(function(a){return a.svc;})).join(", ")}; }
+/* what infra services a given source zone is permitted to reach: DNS/NTP for all internal zones, directory auth for everyone EXCEPT the DMZ */
+function serviceFlowsFor(used, src){
+  var svc=used.services||[];
+  var hasDNS=svc.some(function(s){return s.key==="dns";});
+  var hasAD=svc.some(function(s){return s.key==="ad";});
+  var apps=[];
+  if(hasDNS){ apps.push({appid:"dns",svc:"udp/53, tcp/53"}); apps.push({appid:"ntp",svc:"udp/123"}); }
+  else if(hasAD){ apps.push({appid:"dns",svc:"tcp+udp/53"}); apps.push({appid:"ntp",svc:"udp/123"}); }
+  if(hasAD && src!=="dmz") apps.push({appid:"ldap, kerberos",svc:"tcp/389, tcp/636, tcp+udp/88"});
+  return mergeApps(apps);
+}
+
+var FLOWS=[];
+function buildFlows(used){
+  FLOWS=[];
+  var has=function(z){return !!used[z];};
+  var add=function(src,dst,apps,note,action,caution){ FLOWS.push({src:src,dst:dst,apps:apps,note:note,action:action||"ALLOW",caution:caution||null}); };
+
+  if(has("untrust")&&has("dmz")) add("untrust","dmz",mergeApps(providersIn(used,"dmz")),"Published web / proxy services");
+  if(has("dmz")&&has("app")) add("dmz","app",mergeApps(providersIn(used,"app")),"Web/proxy to application logic");
+  if(has("app")&&has("data")) add("app","data",mergeApps(providersIn(used,"data")),"Application to database / cache");
+  /* if there is a DMZ + Data but NO app tier, web talks straight to DB (flagged) */
+  if(has("dmz")&&has("data")&&!has("app")) add("dmz","data",mergeApps(providersIn(used,"data")),"Web to database (no app tier)","ALLOW","Interpose an app tier - web should not reach the DB directly");
+
+  var brokers=(used.app||[]).filter(function(s){return s.key==="rabbitmq"||s.key==="kafka";});
+  if(brokers.length&&(used.app||[]).some(function(s){return s.key==="app";})) add("app","app",mergeApps(brokers.map(function(b){return CATALOG[b.key].apps[0];})),"Application to message broker (intra-zone)");
+
+  if(has("trust")&&has("untrust")) add("trust","untrust",{appid:"web-browsing, ssl, dns",svc:"tcp/80, tcp/443, udp/53"},"User outbound browsing + DNS");
+  if(has("trust")&&has("dmz")) add("trust","dmz",mergeApps(providersIn(used,"dmz")),"Internal users to published apps");
+
+  if(has("services")){ ["dmz","app","data","trust"].filter(has).forEach(function(src){ var sf=serviceFlowsFor(used,src); if(sf.appid!=="any"){ var note=(sf.appid.indexOf("ldap")>-1)?"DNS / time / directory auth":"DNS resolution / time sync"; add(src,"services",sf,note); } }); }
+
+  /* VPN / tunnel termination is handled separately in buildVPN (terminates on the FW interface, not a host) */
+
+  if(has("mgmt")){ CHAIN_ORDER.filter(function(z){return has(z)&&z!=="mgmt";}).forEach(function(dst){ add("mgmt",dst,{appid:"ssh, ms-rdp, ssl",svc:"tcp/22, tcp/3389, tcp/443"},"Out-of-band administration"); }); }
+
+  if(has("data")&&has("untrust")) add("data","untrust",{appid:"any",svc:"any"},"Data tier must never reach the Internet","DENY");
+  if(has("dmz")&&has("untrust")) add("dmz","untrust",{appid:"ssl, web-browsing",svc:"tcp/443, tcp/80"},"Scoped egress: cert validation (OCSP/CRL), patching, external APIs","ALLOW","Egress by exception only - lock to vendor/CA FQDNs or an EDL; never any/any");
+}
+function flowsBetween(a,b){ return FLOWS.filter(function(f){ return (f.src===a&&f.dst===b)||(f.src===b&&f.dst===a); }); }
+
+/* ---------- render ---------- */
+function render(){
+  $("compCount").textContent = state.length + (state.length===1?" component placed":" components placed");
+  var used={}; state.forEach(function(s){ if(!used[s.zone]) used[s.zone]=[]; used[s.zone].push(s); });
+
+  if(state.length===0){
+    var fw='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18v6H3zM3 14h6v6H3zM15 14h6v6h-6z"/><path d="M9 14v6M9 7h.01M5 7h.01M13 7h.01M17 7h.01"/></svg>';
+    $("chain").innerHTML='<div class="topo-placeholder"><div class="ph-ic">'+fw+'</div><div>Add components on the left to build the segmented topology.</div></div>';
+    $("ruleBody").innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--ink-faint)">No rules yet.</td></tr>';
+    $("bestPractice").innerHTML=""; $("advisory").innerHTML=""; $("advisory").className=""; $("vpnBlock").style.display="none"; $("vpnSection").innerHTML=""; return;
+  }
+
+  buildFlows(used);
+
+  var initiators=["dmz","app","data","trust"].filter(function(z){return used[z];});
+  if(initiators.length && !used["services"]){
+    $("advisory").innerHTML='&#9888; <b>No internal DNS / NTP resolver placed.</b> Every host above still needs name resolution and time sync (and AD-joined tiers need LDAP / Kerberos). Add a <b>DNS / NTP</b> or <b>Active Directory</b> component so this routes to an internal Services zone &mdash; otherwise you are implicitly forcing it out to the Internet. A DMZ host in particular should resolve via an internal resolver, never straight to a public one.';
+    $("advisory").className="advisory";
+  } else { $("advisory").innerHTML=""; $("advisory").className=""; }
+
+  var present = CHAIN_ORDER.filter(function(z){return used[z];});
+  var html='<div class="chain-inner">';
+  for(var i=0;i<present.length;i++){
+    html += renderNode(present[i], used[present[i]]);
+    if(i<present.length-1) html += renderConnector(present[i], present[i+1]);
+  }
+  html += '</div>';
+  $("chain").innerHTML = html;
+
+  var xs=document.querySelectorAll("[data-x]");
+  for(var k=0;k<xs.length;k++){ xs[k].onclick=(function(uid){return function(){removeComponent(uid);};})(parseInt(xs[k].getAttribute("data-x"),10)); }
+  var subs=document.querySelectorAll("[data-sub]");
+  for(var j=0;j<subs.length;j++){ subs[j].onchange=(function(sel){return function(){var it=state.find(function(s){return s.uid===parseInt(sel.getAttribute("data-sub"),10);}); if(it){it.subtype=sel.value; render();}};})(subs[j]); }
+
+  buildVPN(used);
+  buildRules();
+}
+
+function renderNode(z, items){
+  var Z=ZONES[z];
+  var chips = items.map(function(s){
+    var c=CATALOG[s.key];
+    var inner=c.label;
+    if(s.key==="db"){
+      var opts=Object.keys(DB_SUBTYPES).map(function(k){return '<option value="'+k+'" '+(k===s.subtype?"selected":"")+'>'+DB_SUBTYPES[k].label+'</option>';}).join("");
+      inner='DB <select class="chip-sel" data-sub="'+s.uid+'" style="--zc:'+Z.color+'">'+opts+'</select>';
+    }
+    return '<span class="chip" style="--zc:'+Z.color+'">'+icon(s.key,Z.color)+inner+'<span class="x" data-x="'+s.uid+'">&times;</span></span>';
+  }).join("");
+  if(!chips) chips='<span class="node-empty">(empty)</span>';
+
+  /* intra-zone broker note */
+  var ew="";
+  var ez=FLOWS.filter(function(f){return f.src===z&&f.dst===z;});
+  if(ez.length){ ew='<div class="node-ew">east-west (same zone): <b>'+ez[0].apps.appid+'</b> &middot; '+ez[0].apps.svc+'</div>'; }
+  if(z==="untrust" && items.some(function(s){return CATALOG[s.key].role==="vpn";})){ ew += '<div class="node-vpn">&#9632; VPN / tunnels terminate on this interface &mdash; see VPN section below</div>'; }
+
+  return '<div class="node" style="--zc:'+Z.color+';--zc-bg:'+Z.bg+'">'+
+    '<div class="node-top"><span class="node-name">'+zicon(z,Z.color)+Z.short+'</span>'+
+    '<span class="node-trust">trust '+Z.trust+' &middot; '+Z.desc+'</span></div>'+
+    '<div class="chips">'+chips+'</div>'+ew+'</div>';
+}
+
+function renderConnector(top, bottom){
+  var flows=flowsBetween(top,bottom);
+  var fwbar='<div class="conn-fw"><span class="bar"></span>&#9632; firewall<span class="bar"></span></div>';
+  if(!flows.length){
+    return '<div class="connector"><div class="conn-stub"></div>'+
+      '<div class="conn-card">'+fwbar+'<div class="conn-none">No direct traffic permitted &middot; implicit deny</div></div>'+
+      '<div class="conn-stub"></div></div>';
+  }
+  var rows=flows.map(function(f){
+    var isDeny=f.action==="DENY";
+    /* arrow relative to top/bottom node */
+    var arr = (f.src===top) ? "&darr;" : "&uarr;";
+    if(isDeny) arr="&oslash;";
+    var cls=isDeny?"deny":"allow";
+    var caution=f.caution?' <span class="caution">&#9888; '+f.caution+'</span>':"";
+    return '<div class="cflow '+cls+'"><span class="arr">'+arr+'</span>'+
+      '<span class="ap"><b>'+f.apps.appid+'</b> &middot; '+f.apps.svc+caution+'</span></div>';
+  }).join("");
+  return '<div class="connector"><div class="conn-stub"></div>'+
+    '<div class="conn-card">'+fwbar+rows+'</div>'+
+    '<div class="conn-stub"></div></div>';
+}
+
+var RULES=[];
+var VPN_DEFS = {
+  ipsec:{ title:"Site-to-site IPsec", appids:"ike, ipsec-esp, ipsec-esp-udp",
+    rows:[
+      {p:"IKE / ISAKMP", port:"UDP/500", when:"Always - Phase 1 &amp; 2 key negotiation (IKEv1 &amp; IKEv2)."},
+      {p:"IKE NAT-T", port:"UDP/4500", when:"Only when a NAT device sits between the peers - negotiation flips to 4500 and ESP gets UDP-encapsulated here."},
+      {p:"ESP", port:"IP proto 50", when:"The encrypted payload. Needed when there is NO NAT between peers; with NAT-T active, ESP rides inside UDP/4500 instead."},
+      {p:"AH", port:"IP proto 51", when:"Integrity only, no encryption. Rare, and breaks through NAT - open only if AH is actually configured."}
+    ],
+    note:"Open <b>UDP/500 + UDP/4500 + ESP(proto 50)</b>. 500/4500 alone are not enough across a path unless NAT-T is encapsulating ESP. NAT-exempt the VPN traffic, and place the tunnel interface in a dedicated VPN zone.",
+    rule:{app:"ike, ipsec-esp, ipsec-esp-udp", svc:"udp/500, udp/4500, proto 50"} },
+  gre:{ title:"GRE tunnel", appids:"gre",
+    rows:[ {p:"GRE", port:"IP proto 47", when:"No ports - it is an IP protocol, not TCP/UDP. Carries routing protocols, multicast, SD-WAN / cloud underlays."} ],
+    note:"Often deployed as <b>GRE-over-IPsec</b> - in that case also open IKE UDP/500 + UDP/4500 + ESP(50), and the GRE rides inside the IPsec tunnel.",
+    rule:{app:"gre", svc:"proto 47"} },
+  gp:{ title:"GlobalProtect (remote access)", appids:"panos-global-protect, ssl",
+    rows:[
+      {p:"Portal / Gateway", port:"TCP/443", when:"SSL - client connects, authenticates, pulls config."},
+      {p:"IPsec data tunnel", port:"UDP/4501", when:"GlobalProtect's preferred ESP data tunnel."},
+      {p:"SSL-VPN fallback", port:"TCP/443", when:"Used if UDP/4501 is blocked - the tunnel falls back to SSL over 443."}
+    ],
+    note:"Remote users land on the gateway; decrypted traffic then follows normal policy from the GP / tunnel zone to whatever internal zones the split- or full-tunnel config permits.",
+    rule:{app:"panos-global-protect, ssl", svc:"tcp/443, udp/4501"} }
+};
+var VPN_PRESENT=[];
+function buildVPN(used){
+  var seen={}; VPN_PRESENT=[];
+  (used.untrust||[]).forEach(function(s){ var c=CATALOG[s.key]; if(c.role==="vpn"&&!seen[c.vpn]){ seen[c.vpn]=1; VPN_PRESENT.push(c.vpn); } });
+  renderVPN();
+}
+function renderVPN(){
+  if(!VPN_PRESENT.length){ $("vpnBlock").style.display="none"; $("vpnSection").innerHTML=""; return; }
+  $("vpnBlock").style.display="block";
+  $("vpnSection").innerHTML = VPN_PRESENT.map(function(t){
+    var v=VPN_DEFS[t];
+    var rows=v.rows.map(function(r){ return '<tr><td class="vp">'+r.p+'</td><td class="vport">'+r.port+'</td><td class="vwhen">'+r.when+'</td></tr>'; }).join("");
+    return '<div class="vpn-card">'+
+      '<div class="vpn-head"><span class="vpn-title">'+icon(VPN_ICON[t],"var(--z-untrust)")+v.title+'</span><span class="vpn-appid">App-ID: '+v.appids+'</span></div>'+
+      '<table class="vpn-tbl"><thead><tr><th>Protocol</th><th>Port / number</th><th>When it is needed</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+      '<div class="vpn-note">'+v.note+'</div></div>';
+  }).join("");
+}
+
+function buildRules(){
+  /* order rules outside-in then mgmt then deny: keep DENY rows ahead of broad allows */
+  var ordered = FLOWS.filter(function(f){return f.action==="DENY";}).concat(FLOWS.filter(function(f){return f.action!=="DENY";}));
+  RULES = ordered.map(function(f,i){
+    var S=ZONES[f.src],D=ZONES[f.dst];
+    return {n:("0"+(i+1)).slice(-2),src:S.short,srcC:S.color,dst:D.short,dstC:D.color,dir:f.src===f.dst?"int":(f.action==="DENY"?"deny":"allow"),appid:f.apps.appid,svc:f.apps.svc,action:f.action,note:f.note};
+  });
+  var glyph={allow:"&rarr;",int:"&harr;",deny:"&oslash;"};
+  var html=RULES.map(function(r){
+    var d=r.action==="DENY";
+    return '<tr class="'+(d?"deny":"")+'"><td>R'+r.n+'</td>'+
+      '<td><span class="zc" style="color:'+r.srcC+'">'+r.src+'</span></td>'+
+      '<td class="dir">'+glyph[r.dir]+'</td>'+
+      '<td><span class="zc" style="color:'+r.dstC+'">'+r.dst+'</span></td>'+
+      '<td class="app"><b>'+r.appid+'</b></td><td>'+r.svc+'</td>'+
+      '<td><span class="act '+(d?"deny":"allow")+'">'+r.action+'</span></td></tr>';
+  }).join("");
+  /* VPN tunnel-termination rows: traffic destined TO the firewall's own Untrust interface */
+  var vstart = RULES.length;
+  VPN_PRESENT.forEach(function(t,idx){
+    var v=VPN_DEFS[t];
+    html += '<tr><td>R'+("0"+(vstart+idx+1)).slice(-2)+'</td>'+
+      '<td><span class="zc" style="color:var(--z-untrust)">UNTRUST</span></td>'+
+      '<td class="dir">&harr;</td>'+
+      '<td><span class="zc" style="color:var(--z-untrust)">UNTRUST (fw)</span></td>'+
+      '<td class="app"><b>'+v.rule.app+'</b></td><td>'+v.rule.svc+'</td>'+
+      '<td><span class="act allow">ALLOW</span></td></tr>';
+  });
+  RULES = RULES.concat(VPN_PRESENT.map(function(t,idx){ var v=VPN_DEFS[t]; return {n:("0"+(vstart+idx+1)).slice(-2),src:"UNTRUST",dst:"UNTRUST (fw)",appid:v.rule.app,svc:v.rule.svc,action:"ALLOW",note:"VPN tunnel terminates on FW untrust interface"}; }));
+
+  html += '<tr class="deny"><td>R'+("0"+(RULES.length+1)).slice(-2)+'</td><td colspan="3" style="color:var(--ink-faint)">any / any</td><td class="app"><b>any</b></td><td>any</td><td><span class="act deny">DENY (cleanup)</span></td></tr>';
+  $("ruleBody").innerHTML=html;
+
+  $("bestPractice").innerHTML =
+    '<b>Design notes</b><br>'+
+    '&bull; Default posture is implicit deny - every ALLOW is permit-by-exception; the cleanup rule logs the drops.<br>'+
+    '&bull; First-match top-down: DENY rows are placed above the broad ALLOWs.<br>'+
+    '&bull; Write policy in <b>App-ID</b> with Service = <span class="mono">application-default</span> so the listed ports are enforced automatically.<br>'+
+    '&bull; RabbitMQ App-ID depends on <span class="mono">amqp</span> and <span class="mono">ssl</span> and assumes TLS - allow those dependencies, or it can mis-ID as web-browsing on cleartext.<br>'+
+    '&bull; Inbound to DMZ rides destination-NAT on a dedicated public interface; attach Security Profiles (Vuln, AV, WildFire, URL) and log at session-end.<br>'+
+    '&bull; DMZ egress to Untrust is permit-by-exception, not zero - allow narrow, FQDN/EDL-scoped outbound for cert validation (OCSP/CRL), patching and external APIs. Point DMZ DNS/NTP at an internal resolver in Services, not the Internet.<br>'+
+    '&bull; Every internal zone needs DNS + NTP from a Services resolver; AD-joined tiers (app/data/trust) also need LDAP/Kerberos. The DMZ is deliberately given DNS/NTP but NOT directory auth - keep internet-facing hosts off your domain controllers.<br>'+
+    '&bull; IPsec/GRE terminate on the firewall\'s own Untrust interface, so IKE (udp/500), NAT-T (udp/4500) and ESP (proto 50) are allowed to the firewall, not to a host behind it; decrypted traffic then rides normal zone policy from a dedicated VPN zone.<br>'+
+    '&bull; Use the Applipedia link (left) to confirm any App-ID, its default ports, and dependencies.';
+}
+
+function copyCSV(){
+  var rows=[["Rule","SourceZone","DestZone","Application(App-ID)","Service/Port","Action","Justification"]];
+  RULES.forEach(function(r){ rows.push(["R"+r.n,r.src,r.dst,r.appid,r.svc,r.action,r.note]); });
+  rows.push(["R"+("0"+(RULES.length+1)).slice(-2),"any","any","any","any","DENY","Cleanup / log drops"]);
+  var csv=rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"';}).join(",");}).join("\n");
+  var done=function(){var b=$("copyRules"),t=b.textContent;b.textContent="Copied";setTimeout(function(){b.textContent=t;},1400);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(csv).then(done,function(){fallbackCopy(csv);done();}); }
+  else { fallbackCopy(csv); done(); }
+}
+function fallbackCopy(text){ var ta=document.createElement("textarea"); ta.value=text; document.body.appendChild(ta); ta.select(); try{document.execCommand("copy");}catch(e){} document.body.removeChild(ta); }
+
+function loadSample(){
+  state=[]; nextId=1;
+  ["internet","lan","mgmt","dns","web","app","rabbitmq","db","redis"].forEach(addComponent);
+  var db=state.find(function(s){return s.key==="db";}); if(db){db.subtype="postgresql"; render();}
+}
+
+buildPalette(); buildLegend(); render();
+$("clearAll").onclick=function(){ state=[]; render(); };
+$("loadSample").onclick=loadSample;
+$("copyRules").onclick=copyCSV;
+</script>
+</body>
+</html>
