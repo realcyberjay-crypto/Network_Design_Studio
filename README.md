@@ -1,7 +1,7 @@
 # Network Design Studio
 
 **Network designer + firewall rule designer in one offline page.**
-Live: https://realcyberjay-crypto.github.io/firewall-zone-planner/
+Live: https://realcyberjay-crypto.github.io/Network_Design_Studio/
 
 Part of **CyberJay Field Notes**. A single HTML file, with no install, no server and no account. The design is saved in your browser.
 
